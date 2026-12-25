@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from package_docs import NOTICES, check_javadoc, markdown
 from release_artifacts import (MODULES, VENDORS, NATIVE_MANIFEST_SCHEMA, sha, write_json,
                                zip_tree, write_maven_checksums, verify_packages)
 
@@ -60,6 +61,8 @@ def prepare(args):
             filename=name+'-'+version+suffix
             source=repository/path/filename
             if not source.is_file(): raise ValueError('Maven output missing: '+filename)
+            if suffix == '-javadoc.jar':
+                check_javadoc(source, name, meta)
             dest=bundle/path/filename;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,dest);payloads.append(dest)
         role='native-android-'+('core' if name=='avvessa' else name[8:])+'-aar'
         artifacts[role]=out/f'{name}-{version}.aar';shutil.copy2(repository/path/f'{name}-{version}.aar',artifacts[role])
@@ -108,7 +111,8 @@ def prepare(args):
     ios.mkdir()
     run('xcodebuild','-create-xcframework','-framework',device/'Avvessa.framework','-framework',simulator,'-output',ios/'Avvessa.xcframework')
     shutil.copytree(device/'AvvessaPrivacy.bundle',ios/'AvvessaPrivacy.bundle')
-    for name in ('LICENSE','THIRD_PARTY_NOTICES.md'):shutil.copy2(ROOT/name,ios/name)
+    shutil.copy2(ROOT/'LICENSE',ios/'LICENSE')
+    (ios/NOTICES).write_text(markdown(NOTICES, meta), encoding='utf-8')
     artifacts['native-ios-xcframework']=out/f'avvessa-{version}.xcframework.zip';zip_tree(ios,artifacts['native-ios-xcframework'])
     # Source SPM distribution uses the same fixed source and pinned official packages as the Git tag.
     source=work/'source'

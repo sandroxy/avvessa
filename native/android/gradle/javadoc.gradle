@@ -1,3 +1,32 @@
+// Keep the guide and its contract readable together outside a source checkout.
+// Development instructions, other platforms and source files live at the release tag.
+def sourceRoot = rootProject.file("../..").toPath()
+def repository = rootProject.ext.avvessaManifest.repository.replaceFirst(/\.git$/, "")
+def releaseFiles = "${repository}/blob/${project.version}/"
+def documents = [
+    "LICENSE": "META-INF/LICENSE",
+    "THIRD_PARTY_NOTICES.md": "META-INF/THIRD_PARTY_NOTICES.md",
+    "plugin.json": "META-INF/plugin.json",
+]
+if (project.name != "avvessa") {
+    documents["native/android/README.md"] = "README.md"
+    documents["doc/contract.md"] = "contract.md"
+}
+
+def relativePath = { base, file -> base.relativize(file).toString().replace(File.separator, "/") }
+def rewriteLinks = { input, folder, String line ->
+    line.replaceAll(/\]\((?!#|\w+:)([^)#]+)(#[^)]*)?\)/) { match, path, fragment ->
+        def target = input.parent.resolve(path).normalize()
+        if (!target.startsWith(sourceRoot) || !target.toFile().isFile()) {
+            throw new GradleException("Missing documentation target in ${input.fileName}: ${path}")
+        }
+        def relative = relativePath(sourceRoot, target)
+        def local = documents[relative]
+        def link = local ? relativePath(folder, sourceRoot.resolve(local)) : releaseFiles + relative
+        "](${link}${fragment ?: ''})"
+    }
+}
+
 def docsJar = tasks.register("releaseJavadocJar", Jar) {
     // Gradle does not track changes to CopySpec filter closures as inputs.
     inputs.file(rootProject.file("gradle/javadoc.gradle")).withPathSensitivity(PathSensitivity.NONE)
@@ -5,7 +34,17 @@ def docsJar = tasks.register("releaseJavadocJar", Jar) {
     preserveFileTimestamps = false
     reproducibleFileOrder = true
     filteringCharset = "UTF-8"
-    from([rootProject.file("../../LICENSE"), rootProject.file("../../THIRD_PARTY_NOTICES.md")]) { into "META-INF" }
+    inputs.property("releaseFiles", releaseFiles)
+    documents.each { source, destination ->
+        def input = sourceRoot.resolve(source)
+        def folder = new File(destination).parent ?: ""
+        from(input) {
+            if (folder) into folder
+            if (source.endsWith(".md")) {
+                filter { String line -> rewriteLinks(input, sourceRoot.resolve(folder), line) }
+            }
+        }
+    }
 }
 
 if (project.name == "avvessa") {
@@ -39,7 +78,6 @@ if (project.name == "avvessa") {
             rename { "index.html" }
             expand(module: project.name, coordinate: "${project.group}:${project.name}:${project.version}")
         }
-        from(rootProject.file("README.md"))
     }
 }
 

@@ -30,10 +30,13 @@ The public RN archive is named `avvessa-react-native-<version>.tgz`; its npm pac
 
 The Java core publishes searchable JDK 17 documentation. The seven optional
 transport modules expose dependencies and manifest configuration. Their
-documentation archives contain a module-specific dependency example, the
-offline Android integration guide and legal notices. After changing Android
-packaging, resolve the Gradle documentation variants and open each archive's
-`index.html` before freezing.
+documentation archives include a dependency example, the Android guide, the
+shared contract, SDK versions and legal notices. Resolve both Gradle documentation
+variants and follow the links from `index.html` to the guide and back from the
+contract. These pages work offline. Source files and other platform guides
+link to the matching release tag, which becomes available when published.
+Release preparation checks each new Javadoc against the maintained documents
+before signing. Keep existing signed archives intact.
 
 ## Verify the frozen candidate
 

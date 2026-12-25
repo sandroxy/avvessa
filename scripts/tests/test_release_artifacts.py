@@ -10,10 +10,45 @@ import unittest
 import zipfile
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+import package_docs
 from release_artifacts import (MODULES, NATIVE_MANIFEST_SCHEMA, read_zip, zip_tree, read_npm,
                                verify_react_native, write_maven_checksums, verify_maven)
 spec=importlib.util.spec_from_file_location('vendors',Path(__file__).resolve().parents[1]/'configure-uniapp-vendors.py')
 vendors=importlib.util.module_from_spec(spec);spec.loader.exec_module(vendors)
+
+
+class PackageDocumentTests(unittest.TestCase):
+    def setUp(self):
+        self.root = package_docs.ROOT
+        self.spec = json.loads((self.root / 'plugin.json').read_text())
+
+    def test_standalone_links_follow_the_selected_release(self):
+        spec = dict(self.spec, version='2.3.4')
+        base = 'https://github.com/sandroxy/avvessa/blob/2.3.4/'
+        notices = package_docs.markdown(package_docs.NOTICES, spec)
+        self.assertIn('](' + base + 'plugin.json)', notices)
+        self.assertIn('](' + base + 'scripts/ios-privacy.py)', notices)
+        guide = package_docs.markdown('adapters/uniapp/README.md', spec)
+        self.assertIn('](' + base + 'doc/contract.md#foreground-policy)', guide)
+
+    def test_transport_contract_and_backlink_stay_local(self):
+        locations = {'native/android/README.md': 'README.md', 'doc/contract.md': 'contract.md',
+                     'plugin.json': 'META-INF/plugin.json'}
+        guide = package_docs.markdown('native/android/README.md', self.spec, locations)
+        self.assertIn('](contract.md#foreground-policy)', guide)
+        self.assertIn('](#optional-manufacturer-transports)', guide)
+        self.assertIn('](META-INF/plugin.json)', guide)
+        contract = package_docs.markdown('doc/contract.md', self.spec, locations)
+        self.assertIn('](README.md#permission-channels-and-presentation)', contract)
+        self.assertNotIn('](../', guide + contract)
+
+    def test_new_javadoc_rejects_a_checkout_relative_notice(self):
+        jar = io.BytesIO()
+        with zipfile.ZipFile(jar, 'w') as archive:
+            for name in ('LICENSE', 'plugin.json', package_docs.NOTICES):
+                archive.write(self.root / name, 'META-INF/' + name)
+        with self.assertRaisesRegex(ValueError, 'THIRD_PARTY_NOTICES'):
+            package_docs.check_javadoc(jar, 'avvessa', self.spec)
 
 
 class MavenBundleTests(unittest.TestCase):

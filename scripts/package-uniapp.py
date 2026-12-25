@@ -6,8 +6,8 @@ import json
 import shutil
 import subprocess
 import zipfile
-import re
 from pathlib import Path
+from package_docs import NOTICES, markdown
 
 ROOT = Path(__file__).resolve().parent.parent
 VENDORS = ('xiaomi','huawei','oppo','vivo','honor','meizu','fcm')
@@ -84,18 +84,9 @@ def package(args):
                 copy(source,(android/'libs' if kind == 'legacy' and source.suffix == '.jar' else libs)/name)
         for name in ['Avvessa','AvvessaBridge']+(['AvvessaUni'] if kind=='legacy' else []): copy(ios/(name+'.framework'),frameworks/(name+'.framework'))
         if kind=='legacy': copy(ROOT/'adapters/uniapp/android/build/outputs/aar/uniapp-release.aar',libs/'avvessa-uniapp.aar')
-        for name in ('LICENSE','THIRD_PARTY_NOTICES.md'): copy(ROOT/name,root/name)
-        readme=ROOT/'adapters/uniapp/README.md'
-        if readme.is_file():
-            # The same maintained guide is readable both in Git and as a standalone market package.
-            base = 'https://github.com/sandroxy/avvessa/blob/'+metadata['version']+'/'
-            def link(match):
-                label, target = match.groups()
-                if '://' in target or target.startswith('#'): return match.group(0)
-                path, sep, fragment = target.partition('#')
-                resolved = (readme.parent/path).resolve().relative_to(ROOT)
-                return '['+label+']('+base+str(resolved)+(sep+fragment if sep else '')+')'
-            (root/'readme.md').write_text(re.sub(r'\[([^\]]+)\]\(([^)]+)\)',link,readme.read_text()))
+        copy(ROOT/'LICENSE',root/'LICENSE')
+        (root/NOTICES).write_text(markdown(NOTICES, metadata), encoding='utf-8')
+        (root/'readme.md').write_text(markdown('adapters/uniapp/README.md', metadata), encoding='utf-8')
         copy(ROOT/'CHANGELOG.md',root/'changelog.md')
         if args.vendor_kit:
             if selected: raise SystemExit('A release vendor kit requires an unmodified base package')
