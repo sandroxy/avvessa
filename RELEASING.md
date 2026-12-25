@@ -28,6 +28,13 @@ The output is `dist/release/<version>/candidate.json` and its referenced files. 
 
 The public RN archive is named `avvessa-react-native-<version>.tgz`; its npm package name remains `@sandrox/avvessa`. If an accepted candidate uses a different archive filename, preserve the candidate and receipt, and place a byte-identical copy under the public name beside the candidate. Write its `.sha256` using the accepted archive hash and the public filename. The GitHub and npm publication commands verify both before printing their paths. This filename correction does not rebuild or repack the archive.
 
+The Java core publishes searchable JDK 17 documentation. The seven optional
+transport modules expose dependencies and manifest configuration. Their
+documentation archives contain a module-specific dependency example, the
+offline Android integration guide and legal notices. After changing Android
+packaging, resolve the Gradle documentation variants and open each archive's
+`index.html` before freezing.
+
 ## Verify the frozen candidate
 
 Use the separate verifier repository named in the release policy. Its `verification/avvessa/README.md` owns consumer preparation, target commands, device procedures and acceptance receipt generation. Its independent registry must match the product release policy.

@@ -1,0 +1,59 @@
+def docsJar = tasks.register("releaseJavadocJar", Jar) {
+    // Gradle does not track changes to CopySpec filter closures as inputs.
+    inputs.file(rootProject.file("gradle/javadoc.gradle")).withPathSensitivity(PathSensitivity.NONE)
+    archiveClassifier = "javadoc"
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    filteringCharset = "UTF-8"
+    from([rootProject.file("../../LICENSE"), rootProject.file("../../THIRD_PARTY_NOTICES.md")]) { into "META-INF" }
+}
+
+if (project.name == "avvessa") {
+    def compileJava = tasks.named("compileReleaseJavaWithJavac", JavaCompile)
+    def apiDocs = tasks.register("releaseJavadoc", Javadoc) {
+        source compileJava.map { it.source }
+        classpath = files(compileJava.map { it.classpath })
+        destinationDir = layout.buildDirectory.dir("docs/javadoc").get().asFile
+        title = "${project.name} ${project.version} API"
+        options.encoding = "UTF-8"
+        options.locale = "en"
+        // JDK 17 also consults the JVM locale for navigation and search labels.
+        options.jFlags("-Duser.language=en", "-Duser.country=US")
+        options.noTimestamp = true
+        options.addBooleanOption("Xdoclint:all,-missing", true)
+        options.addBooleanOption("Werror", true)
+    }
+    docsJar.configure {
+        from(apiDocs)
+        // Some JDK distributions omit the bundled font but still import it.
+        filesMatching("stylesheet.css") { entry ->
+            if (!new File(entry.file.parentFile, "resources/fonts/dejavu.css").isFile()) {
+                entry.filter { line -> line.trim() == "@import url('resources/fonts/dejavu.css');" ? null : line }
+            }
+        }
+    }
+} else {
+    // Transport modules publish dependency and manifest configuration, with no Java API.
+    docsJar.configure {
+        from(rootProject.file("gradle/transport.html")) {
+            rename { "index.html" }
+            expand(module: project.name, coordinate: "${project.group}:${project.name}:${project.version}")
+        }
+        from(rootProject.file("README.md"))
+    }
+}
+
+// Publish a documentation variant so Gradle metadata also names and hashes
+// the same JAR that Maven clients request with the javadoc classifier.
+def documentation = configurations.create("releaseJavadocElements") {
+    canBeResolved = false
+    canBeConsumed = true
+    attributes {
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.DOCUMENTATION))
+        attribute(DocsType.DOCS_TYPE_ATTRIBUTE, objects.named(DocsType, DocsType.JAVADOC))
+        attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+    }
+    outgoing.artifact(docsJar)
+}
+components.release.addVariantsFromConfiguration(documentation) {}

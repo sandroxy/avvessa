@@ -1,8 +1,9 @@
 apply plugin: "maven-publish"
 group = rootProject.ext.avvessaManifest.native.android.group
 version = rootProject.ext.avvessaManifest.version
-android.publishing { singleVariant("release") { withSourcesJar(); withJavadocJar() } }
+android.publishing { singleVariant("release") { withSourcesJar() } }
 afterEvaluate {
+    apply from: rootProject.file("gradle/javadoc.gradle")
     publishing {
         publications {
             release(MavenPublication) {

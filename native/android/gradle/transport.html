@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${module} · Android integration</title>
+</head>
+<body>
+<main>
+  <h1>${module}</h1>
+  <p>This optional transport brings in Avvessa core and the corresponding JPush transport.
+     Use the same version for every Avvessa module in your app.</p>
+  <pre><code>implementation("${coordinate}")</code></pre>
+  <p>Find <code>${module}</code> under <strong>Optional manufacturer transports</strong>
+     in the <a href="README.md">bundled Android guide</a>. Configure your application
+     and the matching transport in the Jiguang console.</p>
+  <p>Use the core API for registration and delivery. The <code>vendorModules</code> field
+     from <code>getCapabilities()</code> reports which transports are present.
+     Verify registration and message delivery separately.</p>
+</main>
+</body>
+</html>
